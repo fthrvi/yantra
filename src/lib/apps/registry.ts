@@ -142,6 +142,50 @@ export const APPS: CatalogApp[] = [
 `,
   },
   {
+    slug: "sitewatcher",
+    name: "SiteWatcher",
+    category: "Monitoring",
+    description: "Self-hosted website monitor with HTTP checks, TLS and domain expiry alerts, and public status pages. Run docker compose exec sitewatcher sitewatcher setup from the stack directory to create the owner account.",
+    iconUrl: "https://raw.githubusercontent.com/NikKurkov/sitewatcher/main/assets/brand/favicon.svg",
+    defaultPorts: "PORT",
+    docsUrl: "https://github.com/NikKurkov/sitewatcher",
+    envSchema: [
+      { key: "PORT", label: "Web port (host)", default: "18080", required: true },
+    ],
+    composeYaml: `x-sitewatcher: &sitewatcher
+  image: ghcr.io/nikkurkov/sitewatcher@sha256:c66f8916f531331b11c732ee389f2d255e68f21707e155e5db76454c54894e8d
+  restart: unless-stopped
+  environment: &database
+    DATABASE_PATH: /data/sitewatcher.db
+  volumes:
+    - sitewatcher-data:/data
+
+services:
+  sitewatcher:
+    <<: *sitewatcher
+    command: [sitewatcher, web]
+    environment:
+      <<: *database
+      SITEWATCHER_WEB_BIND: 0.0.0.0
+    ports:
+      - "\${PORT}:8080"
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=3)']
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+  worker:
+    <<: *sitewatcher
+    command: [sitewatcher, worker]
+    depends_on:
+      sitewatcher:
+        condition: service_healthy
+
+volumes:
+  sitewatcher-data:
+`,
+  },
+  {
     slug: "glances",
     name: "Glances",
     category: "Monitoring",
